@@ -78,37 +78,19 @@ class PopcornConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         outcomes = has_outcomes(self._markets)
-        if user_input is not None:
-            ticker = user_input["market"]
-            market = next(
-                (m for m in self._markets if m["ticker"] == ticker), self._markets[-1]
-            )
-            name = user_input.get("name", "").strip()
-            if not name and ticker == LEADER:
-                title = await async_series_title(self.hass, self._series)
-                name = f"{title} front-runner"
-            if not name:
-                name = market.get("title") or self._series
-                outcome = market.get("yes_sub_title")
-                if ticker != LATEST and outcome and outcome not in name:
-                    name = f"{name} ({outcome})"
-            unique = self._within if ticker == LEADER else self._series
-            await self.async_set_unique_id(f"{unique}:{ticker}")
-            self._abort_if_unique_id_configured()
-            return self.async_create_entry(
-                title=name,
-                data={
-                    "series": self._series,
-                    "market": ticker,
-                    "within": self._within,
-                },
-            )
         if outcomes:
             first = SelectOptionDict(value=LEADER, label="Front-runner (automatic)")
             shown = sorted(self._markets, key=price, reverse=True)
         else:
             first = SelectOptionDict(value=LATEST, label="Latest deadline (automatic)")
             shown = self._markets
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if chosen := user_input["markets"]:
+                return await self._async_create(
+                    chosen, user_input.get("name", "").strip()
+                )
+            errors["base"] = "nothing_selected"
         options = [first] + [
             SelectOptionDict(value=m["ticker"], label=label(m)) for m in shown
         ]
@@ -116,12 +98,39 @@ class PopcornConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="market",
             data_schema=vol.Schema(
                 {
-                    vol.Required("market", default=first["value"]): SelectSelector(
+                    vol.Required("markets", default=[first["value"]]): SelectSelector(
                         SelectSelectorConfig(
-                            options=options, mode=SelectSelectorMode.DROPDOWN
+                            options=options,
+                            multiple=True,
+                            mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
                     vol.Optional("name"): str,
                 }
             ),
+            errors=errors,
+        )
+
+    async def _async_create(self, chosen: list[str], name: str) -> ConfigFlowResult:
+        """One entry with a sensor per chosen market."""
+        await self.async_set_unique_id(f"{self._within}:{','.join(sorted(chosen))}")
+        self._abort_if_unique_id_configured()
+        title = name or await async_series_title(self.hass, self._series)
+        markets = {m["ticker"]: m for m in self._markets}
+        names: dict[str, str] = {}
+        for ticker in chosen:
+            if ticker == LEADER:
+                names[ticker] = f"{title} front-runner"
+            elif ticker == LATEST:
+                names[ticker] = title
+            else:
+                market = markets[ticker]
+                outcome = market.get("yes_sub_title") or ticker
+                if len(chosen) > 1:
+                    names[ticker] = f"{title} {outcome}"
+                else:
+                    names[ticker] = name or f"{title} {outcome}"
+        return self.async_create_entry(
+            title=names[chosen[0]] if len(chosen) == 1 else title,
+            data={"series": self._series, "within": self._within, "names": names},
         )

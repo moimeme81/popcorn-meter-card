@@ -30,8 +30,8 @@ Version 1.x was a card only. Before installing 2.0:
 
 1. **Settings > Devices & services > Popcorn Meter > Add entry**.
 2. Paste a market link from kalshi.com (or its ticker).
-3. Pick the outcome or deadline, and optionally name it.
-4. Add a Popcorn Meter card and choose the new sensor as **Entity**.
+3. Pick one or more outcomes or deadlines (each becomes a sensor), and optionally name the group.
+4. Add a Popcorn Meter card and choose a new sensor as **Entity**. Add one card per sensor.
 
 The list shows each option with its current odds.
 

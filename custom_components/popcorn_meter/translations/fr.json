@@ -11,7 +11,7 @@
       "market": {
         "title": "Choisir quoi suivre",
         "data": {
-          "market": "Marché",
+          "markets": "Marchés (un ou plusieurs)",
           "name": "Nom (facultatif)"
         }
       }
@@ -19,7 +19,8 @@
     "error": {
       "bad_link": "Ce n'est pas un lien ni un symbole Kalshi.",
       "cannot_connect": "Impossible de joindre Kalshi.",
-      "no_markets": "Aucun marché ouvert à cet endroit."
+      "no_markets": "Aucun marché ouvert à cet endroit.",
+      "nothing_selected": "Choisissez-en au moins un."
     },
     "abort": {
       "already_configured": "Déjà suivi."

@@ -25,7 +25,11 @@ class PopcornCoordinator(DataUpdateCoordinator[dict[str, int | None]]):
         self.outcomes: dict[str, str | None] = {}
         self.within = entry.data.get("within", "")
         # key -> (series, market ticker, "latest" or "leader")
-        if entry.data:
+        if "names" in entry.data:
+            series = entry.data["series"]
+            self.tracked = {t: (series, t) for t in entry.data["names"]}
+        elif entry.data:
+            # added with 2.2 or older: a single market
             self.tracked = {"custom": (entry.data["series"], entry.data["market"])}
         else:
             self.tracked = {key: (series, "latest") for key, series in SERIES.items()}

@@ -11,7 +11,7 @@
       "market": {
         "title": "Choose what to track",
         "data": {
-          "market": "Market",
+          "markets": "Markets (pick one or more)",
           "name": "Name (optional)"
         }
       }
@@ -19,7 +19,8 @@
     "error": {
       "bad_link": "That isn't a Kalshi market link or ticker.",
       "cannot_connect": "Could not reach Kalshi.",
-      "no_markets": "No open market found there."
+      "no_markets": "No open market found there.",
+      "nothing_selected": "Pick at least one."
     },
     "abort": {
       "already_configured": "Already tracked."

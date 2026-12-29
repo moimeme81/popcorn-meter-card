@@ -38,6 +38,10 @@ class OddsSensor(CoordinatorEntity[PopcornCoordinator], SensorEntity):
             self._attr_name = entry.title
             self._attr_unique_id = f"popcorn_meter_{entry.entry_id}"
             return
+        if key in entry.data.get("names", {}):
+            self._attr_name = entry.data["names"][key]
+            self._attr_unique_id = f"popcorn_meter_{entry.entry_id}_{key}"
+            return
         self._attr_name = NAMES[key]
         self._attr_unique_id = f"popcorn_meter_{key}"
         # fixed ids, so the card finds them without any setup
