@@ -1,1 +1,28 @@
-{"config": {"step": {"user": {"title": "Popcorn Meter", "description": "Add the odds sensors. They refresh once a day."}}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Popcorn Meter",
+        "description": "Paste a Kalshi market link or ticker to track it. Leave empty for the Impeach-o-Meter sensors.",
+        "data": {
+          "link": "Kalshi link or ticker"
+        }
+      },
+      "market": {
+        "title": "Choose what to track",
+        "data": {
+          "market": "Market",
+          "name": "Name (optional)"
+        }
+      }
+    },
+    "error": {
+      "bad_link": "That isn't a Kalshi market link or ticker.",
+      "cannot_connect": "Could not reach Kalshi.",
+      "no_markets": "No open market found there."
+    },
+    "abort": {
+      "already_configured": "Already tracked."
+    }
+  }
+}

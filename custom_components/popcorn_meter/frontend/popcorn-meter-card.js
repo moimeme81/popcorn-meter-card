@@ -24,6 +24,7 @@ class PopcornMeterCard extends HTMLElement {
         { name: "removal_entity", selector: { entity: { domain: ["sensor", "input_number", "number"] } } },
         { name: "secondary_label", selector: { text: {} } },
       ],
+      computeLabel: (field) => ({ entity: "Entity", title: "Title", removal_entity: "Second entity", secondary_label: "Second label" })[field.name],
     };
   }
   set hass(hass) {
@@ -33,8 +34,9 @@ class PopcornMeterCard extends HTMLElement {
       return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : null;
     };
     const main = read(this.config.entity);
+    this._name = hass.states[this.config.entity]?.attributes.friendly_name;
     const removal = read(this.config.removal_entity);
-    const key = `${main}|${removal}`;
+    const key = `${main}|${removal}|${this._name}`;
     if (key === this._last) return;
     this._last = key;
     this._render(main, removal);
@@ -84,7 +86,7 @@ class PopcornMeterCard extends HTMLElement {
         @media (prefers-reduced-motion:reduce){.pop,i{animation:none}i{display:none}}
       </style>
       <ha-card>
-        <div class="title">${esc(this.config.title || "Popcorn Meter")}</div>
+        <div class="title">${esc(this.config.title || this._name || "Popcorn Meter")}</div>
         <svg viewBox="0 0 300 350" role="img" aria-label="Popcorn bucket filled to ${show(main)}">
           ${spots.slice(0, n).map(kernel).join("")}
           <path d="M45 200 L255 200 L230 340 L70 340 Z" fill="#fff"/>

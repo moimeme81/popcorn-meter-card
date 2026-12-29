@@ -1,1 +1,28 @@
-{"config": {"step": {"user": {"title": "Popcorn Meter", "description": "Ajouter les capteurs de cotes. Actualisation une fois par jour."}}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Popcorn Meter",
+        "description": "Collez un lien ou un symbole de marché Kalshi à suivre. Laissez vide pour les capteurs Impeach-o-Meter.",
+        "data": {
+          "link": "Lien ou symbole Kalshi"
+        }
+      },
+      "market": {
+        "title": "Choisir quoi suivre",
+        "data": {
+          "market": "Marché",
+          "name": "Nom (facultatif)"
+        }
+      }
+    },
+    "error": {
+      "bad_link": "Ce n'est pas un lien ni un symbole Kalshi.",
+      "cannot_connect": "Impossible de joindre Kalshi.",
+      "no_markets": "Aucun marché ouvert à cet endroit."
+    },
+    "abort": {
+      "already_configured": "Déjà suivi."
+    }
+  }
+}

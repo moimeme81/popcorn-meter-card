@@ -7,7 +7,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import SERIES
 from .coordinator import PopcornCoordinator
 
 NAMES = {"impeachment": "Impeachment odds", "removal": "Removal odds"}
@@ -18,8 +17,9 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add one sensor per series."""
-    async_add_entities(OddsSensor(entry.runtime_data, key) for key in SERIES)
+    """Add one sensor per tracked market."""
+    coordinator = entry.runtime_data
+    async_add_entities(OddsSensor(coordinator, entry, key) for key in coordinator.tracked)
 
 
 class OddsSensor(CoordinatorEntity[PopcornCoordinator], SensorEntity):
@@ -29,9 +29,15 @@ class OddsSensor(CoordinatorEntity[PopcornCoordinator], SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:popcorn"
 
-    def __init__(self, coordinator: PopcornCoordinator, key: str) -> None:
+    def __init__(
+        self, coordinator: PopcornCoordinator, entry: ConfigEntry, key: str
+    ) -> None:
         super().__init__(coordinator)
         self._key = key
+        if key == "custom":
+            self._attr_name = entry.title
+            self._attr_unique_id = f"popcorn_meter_{entry.entry_id}"
+            return
         self._attr_name = NAMES[key]
         self._attr_unique_id = f"popcorn_meter_{key}"
         # fixed ids, so the card finds them without any setup

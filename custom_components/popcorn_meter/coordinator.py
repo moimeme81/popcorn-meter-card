@@ -1,16 +1,14 @@
 """Fetch the odds once a day."""
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 import logging
-
-from aiohttp import ClientError, ClientTimeout
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import API_HOSTS, DOMAIN, SERIES
+from .api import KalshiError, async_open_markets
+from .const import DOMAIN, SERIES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,36 +21,32 @@ class PopcornCoordinator(DataUpdateCoordinator[dict[str, int | None]]):
             hass, _LOGGER, config_entry=entry, name=DOMAIN,
             update_interval=timedelta(hours=24),
         )
+        # key -> (series, market ticker or "latest")
+        if entry.data:
+            self.tracked = {"custom": (entry.data["series"], entry.data["market"])}
+        else:
+            self.tracked = {key: (series, "latest") for key, series in SERIES.items()}
 
-    async def _fetch(self, series: str) -> int:
-        """Return the odds of the longest-range open market in a series."""
-        session = async_get_clientsession(self.hass)
-        error: Exception | None = None
-        for host in API_HOSTS:
-            try:
-                async with session.get(
-                    f"{host}/trade-api/v2/markets",
-                    params={"series_ticker": series, "status": "open", "limit": "100"},
-                    timeout=ClientTimeout(total=20),
-                ) as response:
-                    response.raise_for_status()
-                    markets = (await response.json())["markets"]
-                market = max(markets, key=lambda m: datetime.fromisoformat(m["close_time"]))
-                return round(float(market["last_price_dollars"]) * 100)
-            except (ClientError, TimeoutError, KeyError, TypeError, ValueError) as err:
-                error = err
-        raise UpdateFailed(f"{series}: {error!r}")
+    async def _fetch(self, series: str, ticker: str) -> int:
+        """Return the odds of one market, or of the latest deadline."""
+        try:
+            markets = await async_open_markets(self.hass, series)
+            if ticker != "latest":
+                markets = [m for m in markets if m["ticker"] == ticker]
+            return round(float(markets[-1]["last_price_dollars"]) * 100)
+        except (KalshiError, IndexError, KeyError, TypeError, ValueError) as err:
+            raise UpdateFailed(f"{series}: {err!r}") from err
 
     async def _async_update_data(self) -> dict[str, int | None]:
         data: dict[str, int | None] = {}
         errors: list[str] = []
-        for key, series in SERIES.items():
+        for key, (series, ticker) in self.tracked.items():
             try:
-                data[key] = await self._fetch(series)
+                data[key] = await self._fetch(series, ticker)
             except UpdateFailed as err:
                 data[key] = None
                 errors.append(str(err))
-        if len(errors) == len(SERIES):
+        if len(errors) == len(self.tracked):
             raise UpdateFailed("; ".join(errors))
         if errors:
             _LOGGER.warning("Could not fetch %s", "; ".join(errors))

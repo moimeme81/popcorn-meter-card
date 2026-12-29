@@ -26,7 +26,16 @@ Version 1.x was a card only. Before installing 2.0:
 - Delete any hand-added `/local/popcorn-meter-card.js` dashboard resource and file.
 - Remove the old `rest:` sensors from `configuration.yaml`, if you added them.
 
-## Sensors
+## Track anything on Kalshi
+
+1. **Settings > Devices & services > Popcorn Meter > Add entry**.
+2. Paste a market link from kalshi.com (or its ticker).
+3. Pick the outcome or deadline, and optionally name it.
+4. Add a Popcorn Meter card and choose the new sensor as **Entity**.
+
+"Latest deadline (automatic)" follows the open market that closes last. In questions with several outcomes (candidates, price ranges), pick the outcome you want instead. A specific market becomes unavailable once it closes.
+
+## Default sensors
 
 | Entity | Question | Kalshi series |
 |---|---|---|
@@ -50,7 +59,7 @@ type: custom:popcorn-meter-card
 | `removal_entity` | `sensor.popcorn_removal_odds` | Second value under the bucket |
 | `secondary_label` | `Impeached AND removed` | Label for the second value |
 
-If you set your own `entity`, the other defaults no longer apply (the title becomes `Popcorn Meter`).
+If you set your own `entity`, the other defaults no longer apply (the title becomes the sensor name).
 
 Confetti falls when the value has jumped 5 points or more since that browser last saw it. Animations are off when your device asks for reduced motion.
 
