@@ -167,4 +167,4 @@ class PopcornMeterCard extends HTMLElement {
 }
 customElements.define("popcorn-meter-card", PopcornMeterCard);
 window.customCards = window.customCards || [];
-window.customCards.push({ type: "popcorn-meter-card", name: "Popcorn Meter", description: "Cartoon odds bucket" });
+window.customCards.push({ type: "popcorn-meter-card", name: "Popcorn Meter", description: "Cartoon odds bucket, works with no setup", preview: true });
