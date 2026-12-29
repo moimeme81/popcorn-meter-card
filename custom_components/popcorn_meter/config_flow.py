@@ -12,18 +12,24 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .api import KalshiError, async_open_markets, parse_link
+from .api import (
+    KalshiError,
+    async_open_markets,
+    async_series_title,
+    has_outcomes,
+    parse_link,
+    price,
+)
 from .const import DOMAIN
 
 LATEST = "latest"
+LEADER = "leader"
 
 
 def label(market: dict[str, Any]) -> str:
-    """One line describing a market."""
-    text = market.get("title") or market["ticker"]
-    if outcome := market.get("yes_sub_title"):
-        text = f"{text} | {outcome}"
-    return f"{text} (closes {market['close_time'][:10]})"
+    """Odds first, then the outcome, short enough for a phone."""
+    text = market.get("yes_sub_title") or market.get("title") or market["ticker"]
+    return f"{round(price(market) * 100)}% | {text} (closes {market['close_time'][:10]})"
 
 
 class PopcornConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -33,6 +39,7 @@ class PopcornConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._series = ""
+        self._within = ""
         self._markets: list[dict[str, Any]] = []
 
     async def async_step_user(
@@ -55,9 +62,9 @@ class PopcornConfigFlow(ConfigFlow, domain=DOMAIN):
                     errors["base"] = "cannot_connect"
                 else:
                     self._series = series
-                    self._markets = [
-                        m for m in markets if m["ticker"].startswith(ticker)
-                    ] or markets
+                    matching = [m for m in markets if m["ticker"].startswith(ticker)]
+                    self._markets = matching or markets
+                    self._within = ticker if matching else series
                     if self._markets:
                         return await self.async_step_market()
                     errors["base"] = "no_markets"
@@ -70,30 +77,46 @@ class PopcornConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_market(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        outcomes = has_outcomes(self._markets)
         if user_input is not None:
             ticker = user_input["market"]
             market = next(
                 (m for m in self._markets if m["ticker"] == ticker), self._markets[-1]
             )
             name = user_input.get("name", "").strip()
+            if not name and ticker == LEADER:
+                title = await async_series_title(self.hass, self._series)
+                name = f"{title} front-runner"
             if not name:
                 name = market.get("title") or self._series
-                if ticker != LATEST and (outcome := market.get("yes_sub_title")):
+                outcome = market.get("yes_sub_title")
+                if ticker != LATEST and outcome and outcome not in name:
                     name = f"{name} ({outcome})"
-            await self.async_set_unique_id(f"{self._series}:{ticker}")
+            unique = self._within if ticker == LEADER else self._series
+            await self.async_set_unique_id(f"{unique}:{ticker}")
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
-                title=name, data={"series": self._series, "market": ticker}
+                title=name,
+                data={
+                    "series": self._series,
+                    "market": ticker,
+                    "within": self._within,
+                },
             )
-        options = [SelectOptionDict(value=LATEST, label="Latest deadline (automatic)")]
-        options += [
-            SelectOptionDict(value=m["ticker"], label=label(m)) for m in self._markets
+        if outcomes:
+            first = SelectOptionDict(value=LEADER, label="Front-runner (automatic)")
+            shown = sorted(self._markets, key=price, reverse=True)
+        else:
+            first = SelectOptionDict(value=LATEST, label="Latest deadline (automatic)")
+            shown = self._markets
+        options = [first] + [
+            SelectOptionDict(value=m["ticker"], label=label(m)) for m in shown
         ]
         return self.async_show_form(
             step_id="market",
             data_schema=vol.Schema(
                 {
-                    vol.Required("market", default=LATEST): SelectSelector(
+                    vol.Required("market", default=first["value"]): SelectSelector(
                         SelectSelectorConfig(
                             options=options, mode=SelectSelectorMode.DROPDOWN
                         )

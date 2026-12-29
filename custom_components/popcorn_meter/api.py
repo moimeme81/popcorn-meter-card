@@ -40,6 +40,35 @@ def close_time(market: dict[str, Any]) -> datetime:
     return datetime.fromisoformat(market["close_time"])
 
 
+def price(market: dict[str, Any]) -> float:
+    """Last traded price, 0 to 1."""
+    try:
+        return float(market["last_price_dollars"])
+    except (KeyError, TypeError, ValueError):
+        return 0.0
+
+
+def has_outcomes(markets: list[dict[str, Any]]) -> bool:
+    """Candidates or ranges share a deadline; a deadline ladder does not."""
+    return len({m["close_time"] for m in markets}) < len(markets)
+
+
+async def async_series_title(hass: HomeAssistant, series: str) -> str:
+    """Readable name of a series, or its ticker."""
+    session = async_get_clientsession(hass)
+    for host in API_HOSTS:
+        try:
+            async with session.get(
+                f"{host}/trade-api/v2/series/{series}",
+                timeout=ClientTimeout(total=20),
+            ) as response:
+                response.raise_for_status()
+                return (await response.json())["series"]["title"] or series
+        except (ClientError, TimeoutError, KeyError, TypeError, ValueError):
+            continue
+    return series
+
+
 def parse_link(text: str) -> tuple[str, str]:
     """Turn a Kalshi link or ticker into (series, ticker prefix)."""
     text = text.strip().split("?")[0].split("#")[0].rstrip("/")

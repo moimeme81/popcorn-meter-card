@@ -33,7 +33,12 @@ Version 1.x was a card only. Before installing 2.0:
 3. Pick the outcome or deadline, and optionally name it.
 4. Add a Popcorn Meter card and choose the new sensor as **Entity**.
 
-"Latest deadline (automatic)" follows the open market that closes last. In questions with several outcomes (candidates, price ranges), pick the outcome you want instead. A specific market becomes unavailable once it closes.
+The list shows each option with its current odds.
+
+- **Questions with several outcomes** (candidates, price ranges): sorted by odds. "Front-runner (automatic)" follows whoever leads, and the card shows their name.
+- **Deadline questions**: "Latest deadline (automatic)" follows the open market that closes last.
+
+A specific market becomes unavailable once it closes.
 
 ## Default sensors
 

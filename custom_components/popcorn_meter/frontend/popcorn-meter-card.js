@@ -35,8 +35,11 @@ class PopcornMeterCard extends HTMLElement {
     };
     const main = read(this.config.entity);
     this._name = hass.states[this.config.entity]?.attributes.friendly_name;
+    // only custom sensors show who the number is about
+    this._outcome = this.config.entity === "sensor.popcorn_impeachment_odds"
+      ? "" : hass.states[this.config.entity]?.attributes.outcome || "";
     const removal = read(this.config.removal_entity);
-    const key = `${main}|${removal}|${this._name}`;
+    const key = `${main}|${removal}|${this._name}|${this._outcome}`;
     if (key === this._last) return;
     this._last = key;
     this._render(main, removal);
@@ -100,6 +103,7 @@ class PopcornMeterCard extends HTMLElement {
           </g>
         </svg>
         <div class="big">${show(main)}</div>
+        ${this._outcome ? `<div class="small">${esc(this._outcome)}</div>` : ""}
         <div class="bubble">${mood}</div>
         ${this.config.removal_entity ? `<div class="small">${esc(this.config.secondary_label || "Also")}: ${show(removal)}</div>` : ""}
         ${confetti}

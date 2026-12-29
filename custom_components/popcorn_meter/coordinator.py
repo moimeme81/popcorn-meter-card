@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import KalshiError, async_open_markets
+from .api import KalshiError, async_open_markets, price
 from .const import DOMAIN, SERIES
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,19 +21,29 @@ class PopcornCoordinator(DataUpdateCoordinator[dict[str, int | None]]):
             hass, _LOGGER, config_entry=entry, name=DOMAIN,
             update_interval=timedelta(hours=24),
         )
-        # key -> (series, market ticker or "latest")
+        # candidate or range behind each value
+        self.outcomes: dict[str, str | None] = {}
+        self.within = entry.data.get("within", "")
+        # key -> (series, market ticker, "latest" or "leader")
         if entry.data:
             self.tracked = {"custom": (entry.data["series"], entry.data["market"])}
         else:
             self.tracked = {key: (series, "latest") for key, series in SERIES.items()}
 
-    async def _fetch(self, series: str, ticker: str) -> int:
+    async def _fetch(self, key: str, series: str, ticker: str) -> int:
         """Return the odds of one market, or of the latest deadline."""
         try:
             markets = await async_open_markets(self.hass, series)
-            if ticker != "latest":
+            if ticker == "leader":
+                markets = sorted(
+                    (m for m in markets if m["ticker"].startswith(self.within)),
+                    key=price,
+                )
+            elif ticker != "latest":
                 markets = [m for m in markets if m["ticker"] == ticker]
-            return round(float(markets[-1]["last_price_dollars"]) * 100)
+            value = round(float(markets[-1]["last_price_dollars"]) * 100)
+            self.outcomes[key] = markets[-1].get("yes_sub_title")
+            return value
         except (KalshiError, IndexError, KeyError, TypeError, ValueError) as err:
             raise UpdateFailed(f"{series}: {err!r}") from err
 
@@ -42,7 +52,7 @@ class PopcornCoordinator(DataUpdateCoordinator[dict[str, int | None]]):
         errors: list[str] = []
         for key, (series, ticker) in self.tracked.items():
             try:
-                data[key] = await self._fetch(series, ticker)
+                data[key] = await self._fetch(key, series, ticker)
             except UpdateFailed as err:
                 data[key] = None
                 errors.append(str(err))

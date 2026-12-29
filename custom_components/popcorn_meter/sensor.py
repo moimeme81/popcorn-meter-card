@@ -48,5 +48,10 @@ class OddsSensor(CoordinatorEntity[PopcornCoordinator], SensorEntity):
         return self.coordinator.data.get(self._key)
 
     @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        outcome = self.coordinator.outcomes.get(self._key)
+        return {"outcome": outcome} if outcome else {}
+
+    @property
     def available(self) -> bool:
         return super().available and self.native_value is not None
