@@ -1,0 +1,14 @@
+{
+  "domain": "popcorn_meter",
+  "name": "Popcorn Meter",
+  "codeowners": ["@moimeme81"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/moimeme81/popcorn-meter-card",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/moimeme81/popcorn-meter-card/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "2.0.0"
+}

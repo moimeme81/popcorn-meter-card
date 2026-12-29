@@ -1,5 +1,5 @@
 {
-  "name": "Popcorn Meter Card",
-  "filename": "popcorn-meter-card.js",
+  "name": "Popcorn Meter",
+  "homeassistant": "2026.11.0",
   "render_readme": true
 }

@@ -1,51 +1,16 @@
 // Popcorn Meter: a cartoon Lovelace card. Bucket fills with the odds.
-const KALSHI = "https://api.elections.kalshi.com/trade-api/v2/markets?status=open&limit=100&series_ticker=";
-const DAY = 86400000;
-const RETRY = 600000;
-const pending = {};
-
-// Odds (0-100) for the longest-range open market in a Kalshi series, cached for a day.
-function seriesOdds(series) {
-  const key = `popcorn-meter:kalshi:${series}`;
-  let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(key)); } catch (e) { /* no storage */ }
-  if (cached && Date.now() - cached.at < DAY) return Promise.resolve(cached);
-  if (!pending[series]) {
-    pending[series] = fetch(KALSHI + encodeURIComponent(series))
-      .then((r) => { if (!r.ok) throw new Error(`Kalshi answered ${r.status}`); return r.json(); })
-      .then((data) => {
-        const market = (data.markets || [])
-          .sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time)).pop();
-        const price = market ? Number.parseFloat(market.last_price_dollars) : NaN;
-        if (!Number.isFinite(price)) throw new Error(`No open market found for ${series}`);
-        const result = { value: Math.round(price * 100), at: Date.now() };
-        try { localStorage.setItem(key, JSON.stringify(result)); } catch (e) { /* no storage */ }
-        return result;
-      })
-      .catch((err) => {
-        setTimeout(() => delete pending[series], RETRY);
-        if (cached) return { ...cached, at: Date.now() - DAY + RETRY };
-        throw err;
-      })
-      .then((result) => { setTimeout(() => delete pending[series], RETRY); return result; });
-  }
-  return pending[series];
-}
-
 class PopcornMeterCard extends HTMLElement {
   setConfig(config) {
-    // without an entity the card fetches the odds from Kalshi itself
+    // without an entity the card shows the sensors made by the integration
     this.config = config.entity ? config : {
       title: "Impeach-o-Meter",
       secondary_label: "Impeached AND removed",
-      series: "KXIMPEACH",
-      removal_series: "KXTRUMPREMOVE",
+      entity: "sensor.popcorn_impeachment_odds",
+      removal_entity: "sensor.popcorn_removal_odds",
       ...config,
     };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._last = undefined;
-    this._next = 0;
-    this._error = "";
   }
   getCardSize() { return 6; }
   static getStubConfig() {
@@ -61,30 +26,7 @@ class PopcornMeterCard extends HTMLElement {
       ],
     };
   }
-  _load() {
-    if (Date.now() < this._next) return;
-    this._next = Date.now() + RETRY;
-    const config = this.config;
-    let main = null;
-    let removal = null;
-    let error = "";
-    const first = seriesOdds(config.series).then((r) => { main = r.value; this._next = r.at + DAY; })
-      .catch((e) => { error = e instanceof TypeError ? "Your browser couldn't reach Kalshi" : e.message; });
-    const second = config.removal_series
-      ? seriesOdds(config.removal_series).then((r) => { removal = r.value; }).catch(() => {})
-      : null;
-    Promise.all([first, second]).then(() => {
-      if (config !== this.config) return;
-      this._error = error;
-      this._show(main, removal);
-    });
-  }
   set hass(hass) {
-    if (!this.config.entity) {
-      if (this._last === undefined) this._show(null, null);
-      this._load();
-      return;
-    }
     const read = (id) => {
       const s = id && hass.states[id];
       const n = s ? Number.parseFloat(s.state) : NaN;
@@ -92,16 +34,13 @@ class PopcornMeterCard extends HTMLElement {
     };
     const main = read(this.config.entity);
     const removal = read(this.config.removal_entity);
-    this._show(main, removal);
-  }
-  _show(main, removal) {
-    const key = `${main}|${removal}|${this._error}`;
+    const key = `${main}|${removal}`;
     if (key === this._last) return;
     this._last = key;
     this._render(main, removal);
   }
   _jumped(value) {
-    const k = `popcorn-meter:${this.config.entity || this.config.series}`;
+    const k = `popcorn-meter:${this.config.entity}`;
     try {
       const before = Number.parseFloat(localStorage.getItem(k));
       if (value !== null) localStorage.setItem(k, value);
@@ -122,7 +61,7 @@ class PopcornMeterCard extends HTMLElement {
         <path d="M-13 3 C-23 -5 -13 -19 -3 -13 C0 -25 19 -20 14 -8 C26 -5 19 14 7 9 C3 20 -15 16 -13 3Z"
           fill="${i % 3 ? "#fff6c9" : "#ffe58a"}" stroke="#222" stroke-width="3" stroke-linejoin="round"/>
       </g></g>`;
-    const mood = main === null ? (this._error ? esc(this._error) : "Waiting for data...") :
+    const mood = main === null ? "Waiting for data..." :
       pct < 20 ? "Kernels are still cold" : pct < 40 ? "I hear a pop" :
       pct < 60 ? "Butter is melting" : pct < 80 ? "Grab a seat!" : "MOVIE NIGHT";
     const confetti = this._jumped(main) ? Array.from({ length: 30 }, (_, i) =>
@@ -160,7 +99,7 @@ class PopcornMeterCard extends HTMLElement {
         </svg>
         <div class="big">${show(main)}</div>
         <div class="bubble">${mood}</div>
-        ${(this.config.entity ? this.config.removal_entity : this.config.removal_series) ? `<div class="small">${esc(this.config.secondary_label || "Also")}: ${show(removal)}</div>` : ""}
+        ${this.config.removal_entity ? `<div class="small">${esc(this.config.secondary_label || "Also")}: ${show(removal)}</div>` : ""}
         ${confetti}
       </ha-card>`;
   }
